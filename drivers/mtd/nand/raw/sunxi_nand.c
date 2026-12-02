@@ -642,7 +642,36 @@ static void sunxi_nfc_randomize_bbm(struct mtd_info *mtd, int page, u8 *bbm)
 	bbm[0] ^= state;
 	bbm[1] ^= sunxi_nfc_randomizer_step(state, 8);
 }
+/*
+ * BBM scan (create_bbt / nand_block_bad) goes through ecc.read_oob,
+ * which bypasses the randomizer. BSP leaves the marker in the
+ * randomizer stream: a good block reads as 0x0a 0x53. De-scramble
+ * the two BBM bytes; keep plain 0xff markers (erased / raw pages).
+ */
+static int sunxi_nfc_hw_ecc_read_oob(struct mtd_info *mtd,
+				     struct nand_chip *chip, int page)
+{
+	u8 bbm[2];
+	int ret;
 
+	ret = nand_read_oob_op(chip, page, 0, chip->oob_poi, mtd->oobsize);
+	if (ret < 0)
+		return ret;
+
+	if (chip->options & NAND_NEED_SCRAMBLING) {
+		bbm[0] = chip->oob_poi[0];
+		bbm[1] = chip->oob_poi[1];
+
+		sunxi_nfc_randomize_bbm(mtd, page, chip->oob_poi);
+
+		if (bbm[0] == 0xff && bbm[1] == 0xff) {
+			chip->oob_poi[0] = 0xff;
+			chip->oob_poi[1] = 0xff;
+		}
+	}
+
+	return 0;
+}
 static void sunxi_nfc_randomizer_write_buf(struct mtd_info *mtd,
 					   const uint8_t *buf, int len,
 					   bool ecc, int page)
@@ -1572,6 +1601,7 @@ static int sunxi_nand_hw_ecc_ctrl_init(struct mtd_info *mtd,
 	ecc->write_page = sunxi_nfc_hw_ecc_write_page;
 	ecc->read_subpage = sunxi_nfc_hw_ecc_read_subpage;
 	ecc->write_subpage = sunxi_nfc_hw_ecc_write_subpage;
+	ecc->read_oob = sunxi_nfc_hw_ecc_read_oob;
 	layout = ecc->layout;
 	nsectors = mtd->writesize / ecc->size;
 
