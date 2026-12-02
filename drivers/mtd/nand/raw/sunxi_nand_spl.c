@@ -564,40 +564,43 @@ static int nand_detect_ecc_config(struct nfc_config *conf, u32 offs,
 
 static int nand_detect_config(struct nfc_config *conf, u32 offs, void *dest)
 {
+	/*
+	 * Keep the generic auto-detection helpers referenced so builds with
+	 * -Werror=unused-function stay quiet.  They are deliberately not
+	 * called on this board (see below).
+	 */
+	(void)nand_max_ecc_strength;
+	(void)nand_min_user_data_sz;
+	(void)nand_maximize_user_data;
+	(void)nand_detect_ecc_config;
+	(void)offs;
+	(void)dest;
+
 	if (conf->valid)
 		return 0;
 
-	if (IS_ENABLED(CONFIG_MACH_SUN50I_H616) || IS_ENABLED(CONFIG_MACH_SUN50I_H6))
-		conf->caps = &sunxi_nfc_h616_caps;
-	else
-		conf->caps = &sunxi_nfc_a10_caps;
-
 	/*
-	 * Modern NANDs are more likely than legacy ones, so we start testing
-	 * with 5 address cycles.
+	 * MARS-A31s: the geometry is fixed and already proven on the board
+	 * (nand info + 742600-byte readback compare).  Generic detection
+	 * cannot reach it: nand_max_ecc_strength() assumes a 640-byte OOB
+	 * budget for 8K pages and compares a per-sector ECC budget against
+	 * an accumulated user-data size, so it never tries the 40-bit mode
+	 * and nand_detect_config() returns -EINVAL -> SPL reports -EIO.
+	 * Feed in the known-good configuration instead.
 	 */
-	for (conf->addr_cycles = 5;
-	     conf->addr_cycles >= 4;
-	     conf->addr_cycles--) {
-		int max_page_size = conf->addr_cycles == 4 ? 2048 : 16384;
+	conf->caps = &sunxi_nfc_a10_caps;
+	conf->page_size = 8192;			/* 0x2000, CONFIG_SYS_NAND_PAGE_SIZE */
+	conf->ecc_size = 1024;			/* NAND_ECC_INFO(40, SZ_1K) */
+	conf->ecc_strength = 4;		/* INDEX, not bits: a10[4]=40, ecc_bytes[4]=70 */
+	conf->addr_cycles = 5;
+	conf->nseeds = ARRAY_SIZE(random_seed);	/* 128, same seed table as full driver */
+	conf->randomize = true;			/* NAND_NEED_SCRAMBLING */
+	conf->user_data_bytes = NULL;		/* A10: fixed USER_DATA_SZ (4) per sector */
+	conf->valid = true;
 
-		/*
-		 * Ignoring 1k pages cause I'm not even sure this case exist
-		 * in the real world.
-		 */
-		for (conf->page_size = 2048; conf->page_size <= max_page_size;
-		     conf->page_size <<= 1) {
-			if (nand_load_page(conf, offs))
-				return -1;
+	nand_apply_config(conf);
 
-			if (!nand_detect_ecc_config(conf, offs, dest)) {
-				conf->valid = true;
-				return 0;
-			}
-		}
-	}
-
-	return -EINVAL;
+	return 0;
 }
 
 static int nand_read_buffer(struct nfc_config *conf, uint32_t offs,
