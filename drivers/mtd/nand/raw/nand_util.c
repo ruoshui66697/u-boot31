@@ -751,12 +751,12 @@ int nand_read_skip_bad(struct mtd_info *mtd, loff_t offset, size_t *length,
 	while (left_to_read > 0) {
 		size_t block_offset = offset & (mtd->erasesize - 1);
 		size_t read_length;
-
+        loff_t block_start = offset & ~(loff_t)(mtd->erasesize - 1);   /* 新增 */
 		schedule();
 
-		if (nand_block_isbad(mtd, offset & ~(mtd->erasesize - 1))) {
+		if (nand_block_isbad(mtd, block_start)) {
 			printf("Skipping bad block 0x%08llx\n",
-				offset & ~(mtd->erasesize - 1));
+				block_start);
 			offset += mtd->erasesize - block_offset;
 			continue;
 		}
