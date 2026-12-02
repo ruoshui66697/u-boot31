@@ -159,7 +159,7 @@ free_memory:
 	return ret;
 }
 
-static int nand_dump(struct mtd_info *mtd, ulong off, int only_oob,
+static int nand_dump(struct mtd_info *mtd, loff_t off, int only_oob,
 		     int ecc, int repeat)
 {
 	int i;
@@ -184,8 +184,8 @@ static int nand_dump(struct mtd_info *mtd, ulong off, int only_oob,
 		ret = 1;
 		goto free_dat;
 	}
-	off &= ~(mtd->writesize - 1);
-	loff_t addr = (loff_t) off;
+	off &= ~(loff_t)(mtd->writesize - 1);
+	loff_t addr = off;
 	struct mtd_oob_ops ops;
 	memset(&ops, 0, sizeof(ops));
 	ops.datbuf = datbuf;
@@ -198,12 +198,12 @@ static int nand_dump(struct mtd_info *mtd, ulong off, int only_oob,
 		ops.mode = MTD_OPS_RAW;
 	i = mtd_read_oob(mtd, addr, &ops);
 	if (i < 0) {
-		printf("Error reading page at offset %08lx, %d %s\n",
-		       off, i, i == -EUCLEAN ? "correctable" :
+		printf("Error reading page at offset %016llx, %d %s\n",
+		       (unsigned long long)off, i, i == -EUCLEAN ? "correctable" :
 		       "uncorrectable, dumping raw data");
 		ret = 1;
 	}
-	printf("\nPage at offset %08lx dump:\n", off);
+	printf("\nPage at offset %016llx dump:\n", (unsigned long long)off);
 
 	if (!only_oob) {
 		i = mtd->writesize;
@@ -711,7 +711,7 @@ static int do_nand(struct cmd_tbl *cmdtp, int flag, int argc,
 		ecc = !strcmp(&cmd[4], ".ecc") || !strcmp(&cmd[4], ".ecc.oob") ||
 			!strcmp(&cmd[4], ".oob.ecc");
 
-		off = (int)hextoul(argv[2], NULL);
+		off = hextoull(argv[2], NULL);
 		ret = nand_dump(mtd, off, only_oob, ecc, repeat);
 
 		return ret == 0 ? 1 : 0;
