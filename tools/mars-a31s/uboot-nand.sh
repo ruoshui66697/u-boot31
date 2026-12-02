@@ -281,7 +281,7 @@ if "MARS-A31s FULL-ID" not in ids:
         "\t/* MARS-A31s FULL-ID BEGIN */\n"
         "\t{\"JS29F16B08CCMF2 16Gb 3.3V 8-bit\",\n"
         "\t\t{ .id = {0x89, 0x88, 0x24, 0x4b, 0xa9, 0x84} },\n"
-        "\t\t  SZ_8K, SZ_8K, SZ_2M, 0, 6, 448, NAND_ECC_INFO(24, SZ_1K),\n"
+        "\t\t  SZ_8K, SZ_8K, SZ_2M, NAND_NEED_SCRAMBLING, 6, 744, NAND_ECC_INFO(40, SZ_1K),\n"
         "\t\t  0 },\n"
         "\t/* MARS-A31s FULL-ID END */\n"
     )
