@@ -92,8 +92,10 @@
  * 160M RAM (256M minimum minus 64MB heap + 32MB for u-boot, stack, fb, etc.
  * 32M uncompressed kernel, 16M compressed kernel, 1M fdt,
  * 1M script, 1M pxe, 1M dt overlay and the ramdisk at the end.
+ * SinA31s: 板上实测 bootm_size=0x20000000 (512 MiB)，与源码 160M 口径冲突，
+ * 以板上实证为准固化进编译期默认环境。
  */
-#define BOOTM_SIZE        __stringify(0xa000000)
+#define BOOTM_SIZE        __stringify(0x20000000)
 #define KERNEL_ADDR_R     __stringify(SDRAM_OFFSET(2000000))
 #define FDT_ADDR_R        __stringify(SDRAM_OFFSET(3000000))
 #define SCRIPT_ADDR_R     __stringify(SDRAM_OFFSET(3100000))
@@ -286,7 +288,34 @@
 #define FDTFILE CONFIG_DEFAULT_DEVICE_TREE ".dtb"
 #endif
 
+
+/*
+ * SinA31s 双启动默认环境（板上定稿，原为运行时 saveenv，现固化进编译期）。
+ * 要点：mtd-id 必须是 1c03000.nand；两支内嵌 mtdparts 字面一致；
+ * NAND 支读长 80 MiB (0x5000000)；dtb 一律 0x4a000000 / 0x6000；
+ * USB 支已改用 NAND 上的固化 dtb，不再用 ${fdtcontroladdr}。
+ * 禁止 mtdparts regenerate：会生成 nand0:... 导致内核识别失败。
+ */
+#define SINA31S_BOOT_ENV_SETTINGS \
+	"mtdids=nand0=1c03000.nand\0" \
+	"mtdparts=1c03000.nand:2m@512m(dtb),512m@514m(kernel),-(data)\0" \
+	"bootcmd_usb=" \
+		"setenv bootargs \"console=ttyS0,115200 earlyprintk root=/dev/sda2 rootwait mtdparts=1c03000.nand:2m@512m(dtb),512m@514m(kernel),-(data)\"; " \
+		"fatload usb 0:1 0x42000000 uImage && " \
+		"nand read 0x4a000000 0x20000000 0x6000 && " \
+		"bootm 0x42000000 - 0x4a000000\0" \
+	"bootcmd_nand=" \
+		"setenv bootargs \"console=ttyS0,115200 earlyprintk mtdparts=1c03000.nand:2m@512m(dtb),512m@514m(kernel),-(data)\"; " \
+		"nand read 0x42000000 0x20200000 0x5000000; " \
+		"nand read 0x4a000000 0x20000000 0x6000; " \
+		"bootm 0x42000000 - 0x4a000000\0" \
+	"preboot=usb start\0" \
+	"ipaddr=192.168.50.2\0" \
+	"serverip=192.168.50.1\0" \
+	"ethaddr=02:51:08:04:9a:70\0"
+
 #define CFG_EXTRA_ENV_SETTINGS \
+	SINA31S_BOOT_ENV_SETTINGS \
 	CONSOLE_ENV_SETTINGS \
 	MEM_LAYOUT_ENV_SETTINGS \
 	MEM_LAYOUT_ENV_EXTRA_SETTINGS \
