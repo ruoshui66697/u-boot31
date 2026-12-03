@@ -50,6 +50,7 @@
 #include <spl.h>
 #include <sy8106a.h>
 #include <asm/setup.h>
+#include <bootm.h>
 
 DECLARE_GLOBAL_DATA_PTR;
 
@@ -562,7 +563,7 @@ static void sunxi_spl_store_dram_size(phys_addr_t dram_size)
 
 static void status_led_init(void)
 {
-#if CONFIG_IS_ENABLED(SUNXI_LED_STATUS)
+#if CONFIG_IS_ENABLED(SUNXI_LED_STATUS) || IS_ENABLED(CONFIG_SPL_SUNXI_LED_STATUS)
 	unsigned int state = IS_ENABLED(CONFIG_SPL_SUNXI_LED_STATUS_ACTIVE_HIGH);
 	unsigned int gpio = CONFIG_SPL_SUNXI_LED_STATUS_GPIO;
 
@@ -571,12 +572,27 @@ static void status_led_init(void)
 #endif
 }
 
+/*
+ * bootm_final() 在 "Starting kernel ..." 之后、跳转内核之前调用。
+ * PH13 高亮低灭：U-Boot 阶段亮，这里主动拉低，交班即灭。
+ * 内核侧 LED 不管，NAND 上的 dtb 一个字节不动。
+ */
+void board_quiesce_devices(void)
+{
+#if CONFIG_IS_ENABLED(SUNXI_LED_STATUS) || IS_ENABLED(CONFIG_SPL_SUNXI_LED_STATUS)
+	unsigned int gpio = CONFIG_SPL_SUNXI_LED_STATUS_GPIO;
+	unsigned int off = !IS_ENABLED(CONFIG_SPL_SUNXI_LED_STATUS_ACTIVE_HIGH);
+
+	/* 高亮低灭：本板 ACTIVE_HIGH=y -> off=0；低有效板自动取 1 */
+	gpio_direction_output(gpio, off);
+#endif
+}
+
 void sunxi_board_init(void)
 {
 	int power_failed = 0;
 
-	if (CONFIG_IS_ENABLED(SUNXI_LED_STATUS))
-		status_led_init();
+	status_led_init();
 
 #ifdef CONFIG_SY8106A_POWER
 	power_failed = sy8106a_set_vout1(CONFIG_SY8106A_VOUT1_VOLT);
