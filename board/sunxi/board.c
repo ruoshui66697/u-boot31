@@ -572,22 +572,6 @@ static void status_led_init(void)
 #endif
 }
 
-/*
- * bootm_final() 在 "Starting kernel ..." 之后、跳转内核之前调用。
- * PH13 高亮低灭：U-Boot 阶段亮，这里主动拉低，交班即灭。
- * 内核侧 LED 不管，NAND 上的 dtb 一个字节不动。
- */
-void board_quiesce_devices(void)
-{
-#if CONFIG_IS_ENABLED(SUNXI_LED_STATUS) || IS_ENABLED(CONFIG_SPL_SUNXI_LED_STATUS)
-	unsigned int gpio = CONFIG_SPL_SUNXI_LED_STATUS_GPIO;
-	unsigned int off = !IS_ENABLED(CONFIG_SPL_SUNXI_LED_STATUS_ACTIVE_HIGH);
-
-	/* 高亮低灭：本板 ACTIVE_HIGH=y -> off=0；低有效板自动取 1 */
-	gpio_direction_output(gpio, off);
-#endif
-}
-
 void sunxi_board_init(void)
 {
 	int power_failed = 0;
@@ -686,6 +670,29 @@ void sunxi_board_init(void)
 		printf("Failed to set core voltage! Can't set CPU frequency\n");
 }
 #endif /* CONFIG_XPL_BUILD */
+
+#if !defined(CONFIG_XPL_BUILD)
+/*
+ * 交班灭灯：只编入 U-Boot proper。
+ *
+ * SPL 的 status_led_init() 已把 PH13(gpio 237) 配成输出高，U-Boot 全程亮；
+ * 该电平会一路保持进内核，而内核 dtb 不接管这个脚，所以必须由 U-Boot
+ * 在交班前主动拉低。boot/bootm.c 的 bootm_final() 在打印
+ * "Starting kernel ..." 之后、跳转内核之前调用 board_quiesce_devices()，
+ * 此处即那个时刻：过 U-Boot 阶段，灯灭。
+ *
+ * 与 SPL 点灯代码完全对称（同编号、同 API，只是输出值取 0）；
+ * 等价于板上实测成功的命令行 "gpio clear PH13"
+ * （cmd/gpio.c 的 GPIOC_CLEAR 正是 gpio_direction_output(237, 0)）。
+ * 不使用任何 SPL_* 配置符号：那些宏只在 SPL 构建里定义，
+ * 留着会让 proper 编出空壳或直接编译失败。
+ */
+void board_quiesce_devices(void)
+{
+	gpio_request(237, "gpio_led");
+	gpio_direction_output(237, 0);   /* ACTIVE_HIGH：高亮低灭 */
+}
+#endif
 
 #ifdef CONFIG_USB_GADGET
 int g_dnl_board_usb_cable_connected(void)
