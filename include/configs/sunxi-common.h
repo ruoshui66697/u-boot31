@@ -292,7 +292,7 @@
 /*
  * SinA31s 双启动默认环境（板上定稿，原为运行时 saveenv，现固化进编译期）。
  * 要点：mtd-id 必须是 1c03000.nand；两支内嵌 mtdparts 字面一致；
- * NAND 支读长 80 MiB (0x5000000)；dtb 一律 0x4a000000 / 0x6000；
+ * NAND 支读长 128 MiB (0x8000000)；dtb 一律 0x4a000000 / 0x100000 (1 MiB)；
  * USB 支已改用 NAND 上的固化 dtb，不再用 ${fdtcontroladdr}。
  * 禁止 mtdparts regenerate：会生成 nand0:... 导致内核识别失败。
  */
@@ -302,12 +302,12 @@
 	"bootcmd_usb=" \
 		"setenv bootargs \"console=ttyS0,115200 earlyprintk root=/dev/sda2 rootwait mtdparts=1c03000.nand:2m@512m(dtb),512m@514m(kernel),-(data)\"; " \
 		"fatload usb 0:1 0x42000000 uImage && " \
-		"nand read 0x4a000000 0x20000000 0x6000 && " \
+		"nand read 0x4a000000 0x20000000 0x100000 && " \
 		"bootm 0x42000000 - 0x4a000000\0" \
 	"bootcmd_nand=" \
 		"setenv bootargs \"console=ttyS0,115200 earlyprintk mtdparts=1c03000.nand:2m@512m(dtb),512m@514m(kernel),-(data)\"; " \
-		"nand read 0x42000000 0x20200000 0x5000000; " \
-		"nand read 0x4a000000 0x20000000 0x6000; " \
+		"nand read 0x42000000 0x20200000 0x8000000; " \
+		"nand read 0x4a000000 0x20000000 0x100000; " \
 		"bootm 0x42000000 - 0x4a000000\0" \
 	"preboot=usb start\0" \
 	"ipaddr=192.168.50.2\0" \
